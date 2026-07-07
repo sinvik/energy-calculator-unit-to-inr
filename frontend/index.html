@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Energy Consumption Calculator</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; padding: 0; background: #f4f7ff; color: #111; }
+    .container { max-width: 720px; margin: 32px auto; padding: 24px; background: #fff; border-radius: 16px; box-shadow: 0 18px 50px rgba(15, 23, 42, 0.08); }
+    h1 { margin-bottom: 8px; color: #1f2937; }
+    p { margin-top: 0; color: #475569; }
+    label { display: block; margin-top: 16px; font-weight: 600; }
+    input, select { width: 100%; padding: 12px 14px; margin-top: 6px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 16px; }
+    button { margin-top: 20px; width: 100%; padding: 14px; border: none; background: #2563eb; color: #fff; font-size: 16px; border-radius: 10px; cursor: pointer; }
+    button:hover { background: #1d4ed8; }
+    .result, .error { margin-top: 22px; padding: 18px; border-radius: 12px; }
+    .result { background: #ecfdf5; color: #166534; }
+    .error { background: #fee2e2; color: #991b1b; }
+    .small { font-size: 14px; color: #64748b; margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Energy Consumption Calculator</h1>
+    <p>Enter your state and units to estimate the amount payable. This page calls the backend API through the Kubernetes ingress.</p>
+
+    <label for="state">State</label>
+    <select id="state" required>
+      <option value="">Select state</option>
+    </select>
+
+    <label for="units">Units consumed</label>
+    <input type="number" id="units" min="0" placeholder="e.g. 120" />
+
+    <button id="calculate">Calculate Amount</button>
+
+    <div id="message"></div>
+  </div>
+
+  <script>
+    const stateSelect = document.getElementById('state');
+    const unitsInput = document.getElementById('units');
+    const messageDiv = document.getElementById('message');
+    const backendBase = '/api';
+
+    async function loadStates() {
+      try {
+        const response = await fetch(`${backendBase}/states`);
+        const payload = await response.json();
+        const states = payload.states || [];
+
+        states.sort((a, b) => a.state.localeCompare(b.state)).forEach(item => {
+          const option = document.createElement('option');
+          option.value = item.state;
+          option.textContent = `${item.state} — ₹${item.price_per_unit.toFixed(2)}/unit`;
+          stateSelect.appendChild(option);
+        });
+      } catch (error) {
+        messageDiv.innerHTML = '<div class="error">Unable to load state prices. Check that backend is available.</div>';
+      }
+    }
+
+    async function calculate() {
+      messageDiv.innerHTML = '';
+      const state = stateSelect.value;
+      const units = parseInt(unitsInput.value, 10);
+
+      if (!state) {
+        messageDiv.innerHTML = '<div class="error">Please select a state.</div>';
+        return;
+      }
+      if (Number.isNaN(units) || units < 0) {
+        messageDiv.innerHTML = '<div class="error">Please enter a valid units value.</div>';
+        return;
+      }
+
+      try {
+        const response = await fetch(`${backendBase}/calculate`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ state, units })
+        });
+
+        if (!response.ok) {
+          const errorData = await response.json();
+          throw new Error(errorData.detail || 'Calculation failed');
+        }
+
+        const result = await response.json();
+        messageDiv.innerHTML = `
+          <div class="result">
+            <strong>Estimated amount:</strong> ₹${result.amount_payable.toFixed(2)}<br />
+            <span class="small">State: ${result.state} | Units: ${result.units} | Rate: ₹${result.price_per_unit.toFixed(2)}</span>
+          </div>
+        `;
+      } catch (error) {
+        messageDiv.innerHTML = `<div class="error">${error.message}</div>`;
+      }
+    }
+
+    document.getElementById('calculate').addEventListener('click', calculate);
+    loadStates();
+  </script>
+</body>
+</html>

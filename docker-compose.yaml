@@ -1,0 +1,39 @@
+services:
+
+  mongodb:
+    image: mongo:7
+    container_name: mongodb
+
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: admin123
+
+    volumes:
+      - mongodb-data:/data/db
+
+  backend:
+    image: sainathkij/energy-platform-backend:latest
+
+    ports:
+      - "8000:8000"
+
+    environment:
+      MONGO_HOST: mongodb
+      MONGO_PORT: 27017
+      MONGO_USERNAME: admin
+      MONGO_PASSWORD: admin123
+
+    depends_on:
+      - mongodb
+
+  frontend:
+    image: sainathkij/energy-platform-frontend:latest
+
+    ports:
+      - "8080:80"
+
+    depends_on:
+      - backend
+
+volumes:
+  mongodb-data:

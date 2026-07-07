@@ -1,0 +1,3 @@
+docker run -d --name mongodb --network energy-network -p 27017:27017 -v mongodb-data:/data/db -e MONGO_INITDB_ROOT_USERNAME=admin -e MONGO_INITDB_ROOT_PASSWORD=admin123 mongo:7
+docker run -d --name backend --network energy-network -p 8000:8000 -e MONGO_HOST=mongodb -e MONGO_PORT=27017 -e MONGO_USERNAME=admin -e MONGO_PASSWORD=admin123 sainathkij/energy-platform-backend:latest
+docker run -d --name frontend --network energy-network -p 8080:80 sainathkij/energy-platform-frontend:latest
